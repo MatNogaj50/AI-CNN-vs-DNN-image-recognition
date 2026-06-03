@@ -1,5 +1,5 @@
 """
-Task: Multi-class classification. 
+Task: Multi-class classification (choose 10 types from fruits-360_100x100). 
 Apply DNN- and CNN-based image classification 
 Evaluate and compare performances of the algorithms (accuracy score for test data, loss and accuracy evolution during training etc.) 
 """
@@ -8,12 +8,12 @@ import tensorflow as tf
 import numpy as np
 from pathlib import Path
 from keras.models import Sequential
-from keras.layers import Dense, Dropout, Flatten, Conv2D, MaxPooling2D, BatchNormalization, Rescaling, RandomFlip, RandomRotation, RandomZoom
+from keras.layers import Dense, Dropout, Flatten, Conv2D, MaxPooling2D, BatchNormalization, Rescaling, RandomFlip, RandomRotation, RandomZoom, RandomContrast
 from keras.optimizers import Adam
 from tensorflow.keras.callbacks import EarlyStopping
 import matplotlib.pyplot as plt
 
-#you need to adjust the path to your local directory where the dataset is stored
+# adjust the path to your local directory where the dataset is stored
 base = Path(r"C:\Users\Mateusz\.cache\kagglehub\datasets\moltean\fruits\versions\94\fruits-360_100x100\fruits-360")
 
 train_dir = base / "Training"
@@ -21,31 +21,32 @@ test_dir = base / "Test"
 
 classes = ['Apple 6', 'Apple 11', 'Apple 7', 'Apple 8', 'Apple 9', 'Apple 12', 'Apple 13', 'Apple 14', 'Apple 17', 'Apple 18']
 
-train_dataset = tf.keras.utils.image_dataset_from_directory(train_dir, validation_split=0.2, subset="training", seed = 50, image_size=(64, 64), batch_size=64, class_names=classes)
+train_dataset = tf.keras.utils.image_dataset_from_directory(train_dir, validation_split=0.2, subset="training", seed = 50, image_size=(100, 100), batch_size=64, class_names=classes)
 
-val_dataset = tf.keras.utils.image_dataset_from_directory(train_dir, validation_split=0.2, subset="validation", seed = 50, image_size=(64, 64), batch_size=64, class_names=classes)
+val_dataset = tf.keras.utils.image_dataset_from_directory(train_dir, validation_split=0.2, subset="validation", seed = 50, image_size=(100, 100), batch_size=64, class_names=classes)
 
-test_dataset = tf.keras.utils.image_dataset_from_directory(test_dir, image_size=(64, 64), batch_size=64, shuffle=False, class_names=classes)
+test_dataset = tf.keras.utils.image_dataset_from_directory(test_dir, image_size=(100, 100), batch_size=64, shuffle=False, class_names=classes)
 
 AUTOTUNE = tf.data.AUTOTUNE
 train_dataset = train_dataset.cache().shuffle(1000).prefetch(AUTOTUNE)
 val_dataset = val_dataset.cache().prefetch(AUTOTUNE)
 test_dataset = test_dataset.cache().prefetch(AUTOTUNE)
 
-early_stop = EarlyStopping(monitor='val_accuracy', patience=5, restore_best_weights=True)
-early_stopDNN = EarlyStopping(monitor='val_accuracy', patience=10, restore_best_weights=True)
+early_stop = EarlyStopping(monitor='val_accuracy', patience=7, restore_best_weights=True)
+early_stopDNN = EarlyStopping(monitor='val_accuracy', patience=15, restore_best_weights=True)
 
 
 data_augmentation = tf.keras.Sequential([
-  RandomFlip("horizontal"), # Odbicie lustrzane
-  RandomRotation(0.15),      # Obrót do 15%
-  RandomZoom(0.1),           # Przybliżenie/oddalenie
+  RandomFlip("horizontal_and_vertical"),
+  RandomRotation(0.3),
+  RandomZoom(0.2),
+  RandomContrast(0.2),
 ])
 
 #CNN
 
 model = Sequential()
-model.add(tf.keras.layers.Rescaling(1./255, input_shape=(64,64,3)))
+model.add(tf.keras.layers.Rescaling(1./255, input_shape=(100,100,3)))
 model.add(data_augmentation)
 
 model.add(Conv2D(16, (3,3), activation='relu', padding='same'))
@@ -103,7 +104,7 @@ plt.show()
 #DNN
 
 model2 = Sequential()
-model2.add(tf.keras.layers.Rescaling(1./255, input_shape=(64,64,3)))
+model2.add(tf.keras.layers.Rescaling(1./255, input_shape=(100,100,3)))
 model2.add(data_augmentation)
 model2.add(Flatten())
 
@@ -159,13 +160,12 @@ pred2 = np.argmax(predictions2, axis =1)
 from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
 from sklearn.metrics import accuracy_score
 
-print('CNN acc: ', accuracy_score(true_labels, pred))
-print('DNN acc: ', accuracy_score(true_labels, pred2))
-
 print('CNN loss function:', score[0])
-print('CNN acc:', score[1])
+print('CNN acc v1: ', accuracy_score(true_labels, pred))
+print('CNN acc v2:', score[1])
 print('DNN loss function:', score2[0])
-print('DNN acc:', score2[1])
+print('DNN acc v1: ', accuracy_score(true_labels, pred2))
+print('DNN acc v2:', score2[1])
 
 fig = plt.figure()
 ax = fig.add_subplot(1, 2, 1 )
@@ -185,4 +185,6 @@ disp.plot(xticks_rotation=45, ax = ax)
 ax.set_title("DNN confusion matrix")
 plt.show()
 
-
+from keras_visualizer import visualizer
+visualizer(model, file_name='CNNvis', file_format="png", view=True, settings=None)
+visualizer(model2, file_name='DNNvis', file_format="png", view=True, settings=None)
