@@ -4,11 +4,12 @@ Apply DNN- and CNN-based image classification
 Evaluate and compare performances of the algorithms (accuracy score for test data, loss and accuracy evolution during training etc.) 
 """
 
+
 import tensorflow as tf
 import numpy as np
 from pathlib import Path
 from keras.models import Sequential
-from keras.layers import Dense, Dropout, Flatten, Conv2D, MaxPooling2D, BatchNormalization, Rescaling, RandomFlip, RandomRotation, RandomZoom, RandomContrast
+from keras.layers import Dense, Dropout, Flatten, Conv2D, MaxPooling2D, BatchNormalization, Rescaling, RandomFlip, RandomRotation, RandomZoom, RandomContrast, GaussianNoise
 from keras.optimizers import Adam
 from tensorflow.keras.callbacks import EarlyStopping
 import matplotlib.pyplot as plt
@@ -32,15 +33,15 @@ train_dataset = train_dataset.cache().shuffle(1000).prefetch(AUTOTUNE)
 val_dataset = val_dataset.cache().prefetch(AUTOTUNE)
 test_dataset = test_dataset.cache().prefetch(AUTOTUNE)
 
-early_stop = EarlyStopping(monitor='val_accuracy', patience=7, restore_best_weights=True)
-early_stopDNN = EarlyStopping(monitor='val_accuracy', patience=15, restore_best_weights=True)
+early_stop = EarlyStopping(monitor='val_accuracy', patience=15, restore_best_weights=True)
 
 
 data_augmentation = tf.keras.Sequential([
   RandomFlip("horizontal_and_vertical"),
-  RandomRotation(0.3),
+  RandomRotation(0.2),
   RandomZoom(0.2),
   RandomContrast(0.2),
+  GaussianNoise(0.025),
 ])
 
 #CNN
@@ -69,8 +70,8 @@ model.add(MaxPooling2D(pool_size=(2, 2)))
 #model.add(Dropout(0.3))
 
 model.add(Flatten())
-model.add(Dense(128, activation='relu'))
-model.add(Dropout(0.5))
+model.add(Dense(64, activation='relu'))
+model.add(Dropout(0.3))
 
 model.add(Dense(10, activation='softmax'))
 
@@ -112,7 +113,19 @@ model2.add(Dense(512, activation='relu', kernel_initializer='he_normal'))
 model2.add(BatchNormalization(axis=-1))
 model2.add(Dropout(0.5))
 
+model2.add(Dense(512, activation='relu', kernel_initializer='he_normal'))
+model2.add(BatchNormalization(axis=-1))
+model2.add(Dropout(0.5))
+
 model2.add(Dense(256, activation='relu', kernel_initializer='he_normal'))
+model2.add(BatchNormalization(axis=-1))
+model2.add(Dropout(0.5))
+
+model2.add(Dense(256, activation='relu', kernel_initializer='he_normal'))
+model2.add(BatchNormalization(axis=-1))
+model2.add(Dropout(0.5))
+
+model2.add(Dense(128, activation='relu', kernel_initializer='he_normal'))
 model2.add(BatchNormalization(axis=-1))
 model2.add(Dropout(0.5))
 
@@ -122,9 +135,9 @@ model2.add(Dropout(0.5))
 
 model2.add(Dense(10, activation='softmax'))
 
-model2.compile(loss='sparse_categorical_crossentropy', optimizer=Adam(learning_rate=0.0005), metrics=['accuracy'])
+model2.compile(loss='sparse_categorical_crossentropy', optimizer=Adam(learning_rate=0.001), metrics=['accuracy'])
 
-history2 = model2.fit(train_dataset, validation_data=val_dataset, epochs=30, verbose=1, callbacks=[early_stopDNN])
+history2 = model2.fit(train_dataset, validation_data=val_dataset, epochs=30, verbose=1)
 
 model2.summary()
 
@@ -184,6 +197,7 @@ disp = ConfusionMatrixDisplay(confusion_matrix=cm2, display_labels=classes)
 disp.plot(xticks_rotation=45, ax = ax)
 ax.set_title("DNN confusion matrix")
 plt.show()
+
 
 from keras_visualizer import visualizer
 visualizer(model, file_name='CNNvis', file_format="png", view=True, settings=None)
